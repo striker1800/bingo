@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8261f">
+<title>Christmas Beltline Bar Crawl Bingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Lora:wght@400;600&family=Montserrat:wght@800&display=swap" rel="stylesheet">
+<style>
+  :root { --red:#c8261f; --pink:#f2a7a4; --green:#a6c8a8; --ink:#1d1d1d; --gold:#f6d98a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; background:#fff; color:var(--ink); font-family:'Lora', Georgia, serif; }
+  body { min-height:100vh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 10px 10px 24px; position: relative; }
+  h1.title { font-family:'Lobster', cursive; font-weight:400; color:var(--red); text-align:center;
+    margin: 4px 0 2px; line-height:1.05; font-size: clamp(30px, 9vw, 52px);
+    text-shadow: 3px 3px 0 var(--pink); position:relative; z-index:2; }
+  .player { text-align:center; font-size:18px; min-height:26px; margin:2px 0 8px; position:relative; z-index:2; }
+  .player b { color:var(--red); }
+  .stage { position:relative; }
+  .tree { position:absolute; inset:-70px 0 -10px 0; z-index:0; pointer-events:none; }
+  .grid { position:relative; z-index:1; display:grid; grid-template-columns:repeat(5,1fr);
+    border:2px solid #111; background:transparent; }
+  .sq { position:relative; aspect-ratio: 1 / 1.12; border:1px solid #111; display:flex; align-items:center; justify-content:center;
+    text-align:center; padding:3px; font-size: clamp(10px, 3.05vw, 16px); line-height:1.18; cursor:pointer; user-select:none;
+    background: rgba(255,255,255,0); transition: background .15s; overflow:hidden; word-break: normal; hyphens:auto; }
+  .sq.free { font-family:'Montserrat', sans-serif; font-weight:800; font-size: clamp(11px, 3.4vw, 18px); cursor:default; }
+  .sq.on { background: rgba(200,38,31,.80); color:#fff; font-weight:600; }
+  .sq.on::after { content:""; position:absolute; inset:6%; border:3px solid rgba(255,255,255,.85); border-radius:50%; }
+  .sq.free.on { background: rgba(200,38,31,.80); }
+  .sq.win { background: rgba(26,120,60,.88) !important; }
+  .bar { display:flex; gap:8px; justify-content:space-between; align-items:center; margin-top:12px; }
+  .status { font-size:15px; min-width: 0; flex:1; }
+  button, .btn { font-family:inherit; font-size:15px; border:2px solid var(--red); background:#fff; color:var(--red);
+    border-radius:10px; padding:8px 12px; cursor:pointer; white-space:nowrap; }
+  button.primary { background:var(--red); color:#fff; }
+  button:active { transform: scale(.97); }
+  .note { font-size:13px; color:#666; text-align:center; margin-top:14px; }
+  /* celebration overlay: fixed, so nothing on the page moves */
+  .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:50; background:rgba(0,0,0,.35); }
+  .overlay.show { display:flex; }
+  .popup { background:#fff; border:4px solid var(--red); border-radius:18px; padding:22px 26px; text-align:center; max-width:86vw; animation: pop .35s ease-out; }
+  .popup h2 { font-family:'Lobster', cursive; font-weight:400; color:var(--red); font-size:56px; margin:0; text-shadow:3px 3px 0 var(--pink); }
+  .popup p { margin:8px 0 16px; font-size:17px; }
+  @keyframes pop { from { transform: scale(.4); opacity:0 } to { transform: scale(1); opacity:1 } }
+  canvas#confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60; }
+  /* admin */
+  .card { border:2px solid var(--green); border-radius:14px; padding:14px; margin:12px 0; background:#fbfdfb; }
+  .card h3 { margin:0 0 8px; font-family:'Lobster', cursive; font-weight:400; color:var(--red); font-size:24px; }
+  input, textarea { font-family:inherit; font-size:16px; width:100%; padding:9px; border:1px solid #bbb; border-radius:8px; }
+  textarea { min-height: 110px; }
+  label { font-size:14px; display:block; margin:6px 0 3px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { border-bottom:1px solid #ddd; padding:6px 4px; text-align:left; vertical-align:middle; }
+  td.acts { white-space:nowrap; text-align:right; }
+  td.acts button { padding:5px 8px; font-size:13px; margin-left:4px; }
+  .link { font-size:12px; color:#555; word-break:break-all; }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#222; color:#fff; padding:9px 16px; border-radius:20px;
+    font-size:14px; opacity:0; transition:opacity .2s; z-index:70; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .err { color:var(--red); min-height:20px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="overlay" id="overlay"><div class="popup"><h2>BINGO!</h2><p id="winText"></p><button class="primary" id="closeWin">Keep playing</button></div></div>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  // Works both at https://striker1800.github.io/bingo/ and when served from a site root.
+  var BASE = location.pathname.indexOf('/bingo') === 0 ? '/bingo/' : '/';
+  var s = document.createElement('script');
+  s.src = BASE + 'cards.js';
+  s.onload = start;
+  document.head.appendChild(s);
+
+  var app = document.getElementById('app');
+  var TITLE = '<h1 class="title">Jadon and Taryn\u2019s<br>Christmas Beltline Bar Crawl</h1>';
+  var LINES = [];
+  for (var i = 0; i < 5; i++) {
+    LINES.push([0,1,2,3,4].map(function (c) { return i * 5 + c; }));
+    LINES.push([0,1,2,3,4].map(function (r) { return r * 5 + i; }));
+  }
+  LINES.push([0,6,12,18,24]); LINES.push([4,8,12,16,20]);
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+  function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  function treeSvg() {
+    var orn = [[300,140,'#f6d98a'],[200,340,'#f2a7a4'],[420,290,'#f8c9a8'],[480,360,'#f6d98a'],[150,560,'#f2a7a4'],[350,450,'#f6d98a'],
+      [470,560,'#f8c9a8'],[250,700,'#f6d98a'],[560,620,'#f2a7a4'],[380,790,'#f8c9a8'],[110,770,'#f2a7a4'],[520,840,'#f6d98a']];
+    var o = orn.map(function (a) { return '<circle cx="'+a[0]+'" cy="'+a[1]+'" r="38" fill="'+a[2]+'" opacity=".85"/>'; }).join('');
+    var gifts = [[300,240,-12],[420,420,18],[190,620,14],[420,700,-10],[300,520,8]].map(function (g) {
+      return '<rect x="'+(g[0]-45)+'" y="'+(g[1]-45)+'" width="90" height="90" rx="10" fill="#7d9a83" opacity=".45" transform="rotate('+g[2]+' '+g[0]+' '+g[1]+')"/>'; }).join('');
+    return '<svg class="tree" viewBox="0 0 600 1000" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polygon points="300,10 336,85 418,90 355,140 378,220 300,175 222,220 245,140 182,90 264,85" fill="#f8d9a0"/>' +
+      '<polygon points="300,80 470,420 400,420 560,700 470,700 600,940 0,940 130,700 40,700 200,420 130,420" fill="#a6c8a8"/>' +
+      '<rect x="262" y="935" width="76" height="60" fill="#c9ab98"/>' + gifts + o + '</svg>';
+  }
+
+  // ---------- routing ----------
+  function start() {
+    var path = location.pathname.slice(BASE.length - 1);   // "/play/jadon-3k7q", "/admin", "/"
+    var m = path.match(/^\/play\/([^\/?#]+)/);
+    if (m) return renderPlayer(decodeURIComponent(m[1]).toLowerCase());
+    if (/^\/admin/.test(path)) return renderAdmin();
+    app.innerHTML = TITLE + '<div class="card"><h3>Welcome!</h3><p>Ask Jadon or Taryn for your personal bingo link.</p>' +
+      '<p><a href="' + BASE + 'admin">Admin dashboard</a></p></div>';
+  }
+
+  // Slug = name-<card digit><3 random chars>, e.g. "jadon-4k7q". The card number lives in the link,
+  // so a link always opens the same card on any phone with no server needed.
+  function slugCard(slug) {
+    var m = slug.match(/-(\d)[a-z0-9]{3}$/);
+    return m ? +m[1] : null;
+  }
+  function slugName(slug) {
+    return slug.replace(/-\d[a-z0-9]{3}$/, '').split('-').filter(Boolean)
+      .map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
+  }
+
+  // ---------- player ----------
+  function renderPlayer(slug) {
+    var cardIdx = slugCard(slug);
+    if (cardIdx === null || !CARDS[cardIdx]) {
+      app.innerHTML = TITLE + '<div class="card"><h3>Hmm\u2026</h3><p>That bingo link doesn\u2019t look right. Ask Jadon or Taryn to send it again.</p></div>';
+      return;
+    }
+    var name = slugName(slug);
+    var key = 'bingo:p:' + slug;
+    var st = load(key, { marked: [12], wins: [] });
+    if (st.marked.indexOf(12) < 0) st.marked.push(12);
+    var card = CARDS[cardIdx];
+    document.title = name + '\u2019s Bingo Card';
+
+    app.innerHTML = TITLE + '<div class="player"><b>' + esc(name) + '</b>\u2019s card</div>' +
+      '<div class="stage">' + treeSvg() + '<div class="grid" id="grid"></div></div>' +
+      '<div class="bar"><div class="status" id="status"></div><button id="clear">Clear card</button></div>' +
+      '<div class="note">Tap a square to mark it. Your card is saved on this phone \u2014 refresh or close anytime.</div>';
+    var grid = document.getElementById('grid');
+    card.forEach(function (k, i) {
+      var d = document.createElement('div');
+      d.className = 'sq' + (k === '*' ? ' free' : '');
+      d.innerHTML = k === '*' ? 'FREE<br>SPACE' : esc(SQUARES[k]);
+      d.onclick = function () {
+        if (i === 12) return;
+        var p = st.marked.indexOf(i);
+        if (p >= 0) st.marked.splice(p, 1); else st.marked.push(i);
+        update(true);
+      };
+      grid.appendChild(d);
+    });
+    document.getElementById('clear').onclick = function () {
+      if (!confirm('Clear all your marks and start this card over?')) return;
+      st = { marked: [12], wins: [] }; update(false);
+    };
+
+    function update(celebrate) {
+      var lines = LINES.filter(function (l) { return l.every(function (i) { return st.marked.indexOf(i) >= 0; }); });
+      var ids = lines.map(function (l) { return l.join(','); });
+      var fresh = ids.filter(function (id) { return st.wins.indexOf(id) < 0; });
+      st.wins = ids;
+      save(key, st);
+      var winSet = {}; lines.forEach(function (l) { l.forEach(function (i) { winSet[i] = 1; }); });
+      Array.prototype.forEach.call(grid.children, function (d, i) {
+        d.classList.toggle('on', st.marked.indexOf(i) >= 0);
+        d.classList.toggle('win', !!winSet[i]);
+      });
+      var n = st.marked.length - 1;
+      document.getElementById('status').textContent = n + '/24 marked' + (lines.length ? ' \u00b7 ' + lines.length + ' bingo' + (lines.length > 1 ? 's' : '') + '! \ud83c\udf84' : '');
+      if (celebrate && fresh.length) win(lines.length);
+    }
+    update(false);
+  }
+
+  function win(count) {
+    document.getElementById('winText').textContent = count > 1 ? 'That\u2019s ' + count + ' bingos! \ud83c\udf85' : 'You got a bingo! \ud83c\udf84 Show the group!';
+    document.getElementById('overlay').classList.add('show');
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    confetti();
+  }
+  document.getElementById('closeWin').onclick = function () { document.getElementById('overlay').classList.remove('show'); };
+
+  function confetti() {
+    var c = document.getElementById('confetti'), x = c.getContext('2d');
+    c.width = innerWidth; c.height = innerHeight;
+    var cols = ['#c8261f', '#f6d98a', '#a6c8a8', '#f2a7a4', '#2f7d4a', '#fff'];
+    var ps = []; for (var i = 0; i < 160; i++) ps.push({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5,
+      vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, r: 4 + Math.random() * 5, a: Math.random() * 6, col: cols[i % cols.length] });
+    var t0 = Date.now();
+    (function step() {
+      x.clearRect(0, 0, c.width, c.height);
+      ps.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.a += .1; x.fillStyle = p.col;
+        x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); });
+      if (Date.now() - t0 < 3500) requestAnimationFrame(step); else x.clearRect(0, 0, c.width, c.height);
+    })();
+  }
+
+  // ---------- admin ----------
+  // The player list is kept in this browser (localStorage) on the admin's phone/laptop.
+  function players() { return load('bingo:players', []); }
+  function setPlayers(p) { save('bingo:players', p); }
+  function linkFor(p) { return location.origin + BASE + 'play/' + p.slug; }
+  function rand3() { var a = 'abcdefghjkmnpqrstuvwxyz23456789', s = ''; for (var i = 0; i < 3; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+  function baseSlug(name) { return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'player'; }
+  // First 10 players get 10 different cards; after that the least-used cards are reused.
+  function pickCard(list) {
+    var used = CARDS.map(function () { return 0; });
+    list.forEach(function (p) { used[p.card]++; });
+    var min = Math.min.apply(null, used);
+    var opts = []; used.forEach(function (u, i) { if (u === min) opts.push(i); });
+    return opts[Math.floor(Math.random() * opts.length)];
+  }
+
+  function renderAdmin() {
+    if (sessionStorage.getItem('bingo:admin') !== '1') {
+      app.innerHTML = TITLE + '<div class="card"><h3>Admin login</h3>' +
+        '<label>Username</label><input id="u" autocomplete="username" autocapitalize="off">' +
+        '<label>Password</label><input id="pw" type="password" autocomplete="current-password">' +
+        '<div class="row"><button class="primary" id="login">Log in</button></div><div class="err" id="err"></div></div>';
+      var go = function () {
+        if (document.getElementById('u').value.trim() === 'admin' && document.getElementById('pw').value === 'admin') {
+          sessionStorage.setItem('bingo:admin', '1'); renderAdmin();
+        } else document.getElementById('err').textContent = 'Wrong username or password.';
+      };
+      document.getElementById('login').onclick = go;
+      document.getElementById('pw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+      return;
+    }
+    app.innerHTML = TITLE +
+      '<div class="card"><h3>Add players</h3>' +
+      '<label>Names (one per line, or separated by commas)</label><textarea id="names" placeholder="Jadon&#10;Taryn"></textarea>' +
+      '<label>\u2026or just generate this many numbered cards</label><input id="count" type="number" min="1" max="100" inputmode="numeric" placeholder="e.g. 12">' +
+      '<div class="row"><button class="primary" id="add">Add &amp; assign cards</button></div>' +
+      '<div class="note" style="text-align:left">Cards are assigned at random: the first 10 players all get different cards, then cards are reused. Each player keeps their own marks.</div></div>' +
+      '<div class="card"><h3>Players <span id="pc"></span></h3>' +
+      '<div class="row" style="margin-bottom:8px"><button id="copyAll">Copy all names &amp; links</button></div>' +
+      '<table><tbody id="list"></tbody></table></div>' +
+      '<div class="note">The player list is saved in this browser only. Use the same phone/laptop all night. <a href="#" id="logout">Log out</a></div>';
+
+    document.getElementById('add').onclick = function () {
+      var names = document.getElementById('names').value.split(/[\n,]+/).map(function (n) { return n.trim(); }).filter(Boolean);
+      var count = parseInt(document.getElementById('count').value, 10);
+      var list = players();
+      if (!names.length && count > 0) {
+        for (var i = 0; i < Math.min(count, 100); i++) names.push('Player ' + (list.length + i + 1));
+      }
+      if (!names.length) return toast('Enter names or a number first');
+      names.forEach(function (n) {
+        var card = pickCard(list);
+        list.push({ name: n, card: card, slug: baseSlug(n) + '-' + card + rand3(), added: Date.now() });
+      });
+      setPlayers(list);
+      document.getElementById('names').value = ''; document.getElementById('count').value = '';
+      toast('Added ' + names.length + ' player' + (names.length > 1 ? 's' : ''));
+      draw();
+    };
+    document.getElementById('copyAll').onclick = function () {
+      var list = players();
+      if (!list.length) return toast('No players yet');
+      copy(list.map(function (p) { return p.name + ': ' + linkFor(p); }).join('\n'), 'Copied ' + list.length + ' links');
+    };
+    document.getElementById('logout').onclick = function (e) { e.preventDefault(); sessionStorage.removeItem('bingo:admin'); renderAdmin(); };
+
+    function draw() {
+      var list = players();
+      document.getElementById('pc').textContent = '(' + list.length + ')';
+      var tb = document.getElementById('list');
+      tb.innerHTML = list.length ? '' : '<tr><td>No players yet.</td></tr>';
+      list.forEach(function (p, i) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td><b>' + esc(p.name) + '</b> \u00b7 card ' + (p.card + 1) + '<div class="link">' + esc(linkFor(p)) + '</div></td>' +
+          '<td class="acts"><button data-a="copy">Copy</button><button data-a="open">Open</button><button data-a="reset">New link</button><button data-a="del">\u2715</button></td>';
+        tr.querySelector('[data-a=copy]').onclick = function () { copy(linkFor(p), 'Copied ' + p.name + '\u2019s link'); };
+        tr.querySelector('[data-a=open]').onclick = function () { window.open(linkFor(p), '_blank'); };
+        tr.querySelector('[data-a=reset]').onclick = function () {
+          if (!confirm('Give ' + p.name + ' a fresh link with the same card and no marks? Their old link will keep its old marks, so send them the new one.')) return;
+          var l = players(); l[i].slug = baseSlug(p.name) + '-' + p.card + rand3(); setPlayers(l); draw(); copy(linkFor(l[i]), 'New link copied');
+        };
+        tr.querySelector('[data-a=del]').onclick = function () {
+          if (!confirm('Remove ' + p.name + ' from the list?')) return;
+          var l = players(); l.splice(i, 1); setPlayers(l); draw();
+        };
+        tb.appendChild(tr);
+      });
+    }
+    draw();
+  }
+
+  function copy(text, msg) {
+    var done = function () { toast(msg); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { prompt('Copy this:', text); } t.remove();
+    }
+  }
+})();
+</script>
+</body>
+</html>
