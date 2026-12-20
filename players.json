@@ -1,3 +1,70 @@
 {
- "players": []
+ "players": [
+  {
+   "name": "Jadon",
+   "card": 7,
+   "slug": "jadon-7suh",
+   "added": 1797729954109
+  },
+  {
+   "name": "Taryn",
+   "card": 3,
+   "slug": "taryn-3u6b",
+   "added": 1797729954109
+  },
+  {
+   "name": "Davy",
+   "card": 5,
+   "slug": "davy-52pm",
+   "added": 1797729954109
+  },
+  {
+   "name": "Isaiah",
+   "card": 1,
+   "slug": "isaiah-1ghc",
+   "added": 1797729954109
+  },
+  {
+   "name": "Meron",
+   "card": 8,
+   "slug": "meron-8ac2",
+   "added": 1797729954109
+  },
+  {
+   "name": "Joyce",
+   "card": 4,
+   "slug": "joyce-4u9z",
+   "added": 1797729954109
+  },
+  {
+   "name": "Elina",
+   "card": 9,
+   "slug": "elina-9sx9",
+   "added": 1797729954109
+  },
+  {
+   "name": "Chris",
+   "card": 0,
+   "slug": "chris-0at4",
+   "added": 1797729954109
+  },
+  {
+   "name": "Teja",
+   "card": 2,
+   "slug": "teja-27sn",
+   "added": 1797729954109
+  },
+  {
+   "name": "Bri",
+   "card": 6,
+   "slug": "bri-66c4",
+   "added": 1797729954109
+  },
+  {
+   "name": "Kydae",
+   "card": 0,
+   "slug": "kydae-0kug",
+   "added": 1797729954109
+  }
+ ]
 }
