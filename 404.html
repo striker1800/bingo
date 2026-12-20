@@ -305,14 +305,9 @@
       list.forEach(function (p) {
         var tr = document.createElement('tr');
         tr.innerHTML = '<td><b>' + esc(p.name) + '</b> \u00b7 card ' + (p.card + 1) + '<div class="link">' + esc(linkFor(p)) + '</div></td>' +
-          '<td class="acts"><button data-a="copy">Copy</button><button data-a="open">Open</button><button data-a="reset">New link</button><button data-a="del">\u2715</button></td>';
+          '<td class="acts"><button data-a="copy">Copy</button><button data-a="open">Open</button><button data-a="del">\u2715</button></td>';
         tr.querySelector('[data-a=copy]').onclick = function () { copy(linkFor(p), 'Copied ' + p.name + '\u2019s link'); };
         tr.querySelector('[data-a=open]').onclick = function () { window.open(linkFor(p), '_blank'); };
-        tr.querySelector('[data-a=reset]').onclick = function () {
-          if (!confirm('Give ' + p.name + ' a fresh link with the same card and no marks? Their old link will keep its old marks, so send them the new one.')) return;
-          run(function (l) { l.forEach(function (q) { if (q.slug === p.slug) q.slug = baseSlug(q.name) + '-' + q.card + rand3(); }); },
-            'New link for ' + p.name, function () { toast('New link made \u2014 tap Copy'); });
-        };
         tr.querySelector('[data-a=del]').onclick = function () {
           if (!confirm('Remove ' + p.name + ' from the list?')) return;
           run(function (l) { for (var j = l.length - 1; j >= 0; j--) if (l[j].slug === p.slug) l.splice(j, 1); }, 'Remove ' + p.name);
