@@ -5,6 +5,18 @@
    "card": 2,
    "slug": "oldlocal-2abc",
    "added": 1
+  },
+  {
+   "name": "Test Admin A1",
+   "card": 9,
+   "slug": "test-admin-a1-97mr",
+   "added": 1797730432300
+  },
+  {
+   "name": "Test Admin A2",
+   "card": 3,
+   "slug": "test-admin-a2-3nm9",
+   "added": 1797730432300
   }
  ]
 }
