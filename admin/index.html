@@ -236,6 +236,21 @@
       document.getElementById('pw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
       return;
     }
+    if (!tok()) {
+      app.innerHTML = TITLE + '<div class="card"><h3>Connect the shared list</h3>' +
+        '<p style="font-size:14px">Paste the GitHub token for the bingo repo. It is saved on this device only and lets both admins share one player list.</p>' +
+        '<label>GitHub token</label><input id="tk" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="github_pat_...">' +
+        '<div class="row"><button class="primary" id="saveTk">Connect</button></div><div class="err" id="err"></div></div>';
+      document.getElementById('saveTk').onclick = function () {
+        var v = document.getElementById('tk').value.trim();
+        if (!v) return;
+        localStorage.setItem('bingo:ghtoken', v);
+        remoteGet().then(function () { renderAdmin(); }, function (e) {
+          localStorage.removeItem('bingo:ghtoken'); document.getElementById('err').textContent = 'That token did not work (' + e.message + ').';
+        });
+      };
+      return;
+    }
     app.innerHTML = TITLE +
       '<div class="card"><h3>Add players</h3>' +
       '<label>Names (one per line, or separated by commas)</label><textarea id="names" placeholder="Jadon&#10;Taryn"></textarea>' +
@@ -243,40 +258,51 @@
       '<div class="row"><button class="primary" id="add">Add &amp; assign cards</button></div>' +
       '<div class="note" style="text-align:left">Cards are assigned at random: the first 10 players all get different cards, then cards are reused. Each player keeps their own marks.</div></div>' +
       '<div class="card"><h3>Players <span id="pc"></span></h3>' +
-      '<div class="row" style="margin-bottom:8px"><button id="copyAll">Copy all names &amp; links</button></div>' +
+      '<div class="row" style="margin-bottom:8px"><button id="copyAll">Copy all names &amp; links</button><span class="status" id="sync" style="font-size:13px;color:#666">Loading\u2026</span></div>' +
       '<table><tbody id="list"></tbody></table></div>' +
-      '<div class="note">The player list is saved in this browser only. Use the same phone/laptop all night. <a href="#" id="logout">Log out</a></div>';
+      '<div class="note">Shared list: both admins see the same players (updates every few seconds). <a href="#" id="logout">Log out</a> \u00b7 <a href="#" id="forget">Forget token</a></div>';
+
+    var busy = false;
+    function setSync(t) { document.getElementById('sync').textContent = t; }
+    function run(fn, msg, done) {
+      if (busy) return toast('Still saving, try again in a second');
+      busy = true; setSync('Saving\u2026');
+      mutate(fn, msg).then(function (l) { busy = false; cache = l; draw(); setSync('Saved ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})); if (done) done(l); },
+        function (e) { busy = false; setSync('Save failed: ' + e.message); toast('Save failed, try again'); });
+    }
+    function refresh() {
+      if (busy) return;
+      remoteGet().then(function (r) { if (busy) return; cache = r.list; draw(); setSync('Up to date ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'})); },
+        function (e) { setSync('Can\u2019t reach GitHub: ' + e.message); });
+    }
 
     document.getElementById('add').onclick = function () {
       var names = document.getElementById('names').value.split(/[\n,]+/).map(function (n) { return n.trim(); }).filter(Boolean);
       var count = parseInt(document.getElementById('count').value, 10);
-      var list = players();
-      if (!names.length && count > 0) {
-        for (var i = 0; i < Math.min(count, 100); i++) names.push('Player ' + (list.length + i + 1));
-      }
-      if (!names.length) return toast('Enter names or a number first');
-      names.forEach(function (n) {
-        var card = pickCard(list);
-        list.push({ name: n, card: card, slug: baseSlug(n) + '-' + card + rand3(), added: Date.now() });
-      });
-      setPlayers(list);
+      if (!names.length && !(count > 0)) return toast('Enter names or a number first');
       document.getElementById('names').value = ''; document.getElementById('count').value = '';
-      toast('Added ' + names.length + ' player' + (names.length > 1 ? 's' : ''));
-      draw();
+      run(function (list) {
+        var add = names.slice();
+        if (!add.length) for (var i = 0; i < Math.min(count, 100); i++) add.push('Player ' + (list.length + i + 1));
+        add.forEach(function (n) {
+          var card = pickCard(list);
+          list.push({ name: n, card: card, slug: baseSlug(n) + '-' + card + rand3(), added: Date.now() });
+        });
+      }, 'Add players', function () { toast('Players added'); });
     };
     document.getElementById('copyAll').onclick = function () {
-      var list = players();
-      if (!list.length) return toast('No players yet');
-      copy(list.map(function (p) { return p.name + ': ' + linkFor(p); }).join('\n'), 'Copied ' + list.length + ' links');
+      if (!cache.length) return toast('No players yet');
+      copy(cache.map(function (p) { return p.name + ': ' + linkFor(p); }).join('\n'), 'Copied ' + cache.length + ' links');
     };
-    document.getElementById('logout').onclick = function (e) { e.preventDefault(); sessionStorage.removeItem('bingo:admin'); renderAdmin(); };
+    document.getElementById('logout').onclick = function (e) { e.preventDefault(); clearInterval(poll); sessionStorage.removeItem('bingo:admin'); renderAdmin(); };
+    document.getElementById('forget').onclick = function (e) { e.preventDefault(); if (!confirm('Remove the GitHub token from this device?')) return; clearInterval(poll); localStorage.removeItem('bingo:ghtoken'); renderAdmin(); };
 
     function draw() {
-      var list = players();
+      var list = cache;
       document.getElementById('pc').textContent = '(' + list.length + ')';
       var tb = document.getElementById('list');
       tb.innerHTML = list.length ? '' : '<tr><td>No players yet.</td></tr>';
-      list.forEach(function (p, i) {
+      list.forEach(function (p) {
         var tr = document.createElement('tr');
         tr.innerHTML = '<td><b>' + esc(p.name) + '</b> \u00b7 card ' + (p.card + 1) + '<div class="link">' + esc(linkFor(p)) + '</div></td>' +
           '<td class="acts"><button data-a="copy">Copy</button><button data-a="open">Open</button><button data-a="reset">New link</button><button data-a="del">\u2715</button></td>';
@@ -284,16 +310,62 @@
         tr.querySelector('[data-a=open]').onclick = function () { window.open(linkFor(p), '_blank'); };
         tr.querySelector('[data-a=reset]').onclick = function () {
           if (!confirm('Give ' + p.name + ' a fresh link with the same card and no marks? Their old link will keep its old marks, so send them the new one.')) return;
-          var l = players(); l[i].slug = baseSlug(p.name) + '-' + p.card + rand3(); setPlayers(l); draw(); copy(linkFor(l[i]), 'New link copied');
+          run(function (l) { l.forEach(function (q) { if (q.slug === p.slug) q.slug = baseSlug(q.name) + '-' + q.card + rand3(); }); },
+            'New link for ' + p.name, function () { toast('New link made \u2014 tap Copy'); });
         };
         tr.querySelector('[data-a=del]').onclick = function () {
           if (!confirm('Remove ' + p.name + ' from the list?')) return;
-          var l = players(); l.splice(i, 1); setPlayers(l); draw();
+          run(function (l) { for (var j = l.length - 1; j >= 0; j--) if (l[j].slug === p.slug) l.splice(j, 1); }, 'Remove ' + p.name);
         };
         tb.appendChild(tr);
       });
     }
     draw();
+    // A list made on this device before the shared list existed is merged in once.
+    var local = load('bingo:players', []);
+    if (local.length) {
+      run(function (l) { local.forEach(function (p) { if (!l.some(function (q) { return q.slug === p.slug; })) l.push(p); }); },
+        'Merge local players', function () { localStorage.removeItem('bingo:players'); toast('Moved ' + local.length + ' saved players to the shared list'); });
+    } else refresh();
+    clearInterval(window.__bingoPoll);
+    var poll = window.__bingoPoll = setInterval(function () { if (!document.hidden) refresh(); }, 8000);
+  }
+
+  // ---------- shared player list: players.json in the GitHub repo ----------
+  // Read and written through the GitHub API with a token each admin pastes once (kept in that browser only).
+  var API = 'https://api.github.com/repos/striker1800/bingo/contents/players.json';
+  var cache = [];
+  function tok() { return localStorage.getItem('bingo:ghtoken') || ''; }
+  function gh(method, body) {
+    return fetch(method === 'GET' ? API + '?ref=main&t=' + Date.now() : API, {
+      method: method, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  function remoteGet() {
+    return gh('GET').then(function (r) {
+      if (r.status === 404) return { list: [], sha: null };
+      if (!r.ok) throw new Error('GitHub ' + r.status);
+      return r.json().then(function (j) {
+        var txt = decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))));
+        return { list: JSON.parse(txt).players || [], sha: j.sha };
+      });
+    });
+  }
+  // Read the latest list, change it, write it back; if the other admin saved in between, try again.
+  function mutate(fn, msg, tries) {
+    tries = tries || 0;
+    return remoteGet().then(function (cur) {
+      var l = cur.list; fn(l);
+      var body = { message: msg, branch: 'main', content: btoa(unescape(encodeURIComponent(JSON.stringify({ players: l }, null, 1)))) };
+      if (cur.sha) body.sha = cur.sha;
+      return gh('PUT', body).then(function (r) {
+        if (r.ok) return l;
+        if ((r.status === 409 || r.status === 422) && tries < 4) return mutate(fn, msg, tries + 1);
+        throw new Error('GitHub ' + r.status);
+      });
+    });
   }
 
   function copy(text, msg) {
